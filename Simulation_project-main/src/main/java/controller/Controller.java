@@ -1,0 +1,103 @@
+package controller;
+
+import javafx.application.Platform;
+import simu.framework.IEngine;
+import simu.model.MyEngine;
+import view.ISimulatorUI;
+import simu.model.FestivalConfig;
+import java.io.IOException;
+
+public class Controller implements IControllerVtoM, IControllerMtoV {   // NEW
+	private static final long MAX_DELAY_MILLIS = 5000;
+
+	private IEngine engine;
+	private ISimulatorUI ui;
+	
+	public Controller(ISimulatorUI ui) {
+		this.ui = ui;
+	}
+
+	/* Engine control: */
+	@Override
+	public boolean startSimulation() {
+		try {
+			FestivalConfig config = FestivalConfig.load();
+			
+			double duration = ui.getTime();
+			int expectedVisitors = ui.getExpectedVisitors();
+			long delay = ui.getDelay();
+
+			if (!Double.isFinite(duration) || duration <= 0) {
+				throw new IllegalArgumentException("Simulation time must be a positive number.");
+			}
+			if (expectedVisitors < 0) {
+				throw new IllegalArgumentException("Expected visitors cannot be negative.");
+			}
+			if (delay < 0 || delay > MAX_DELAY_MILLIS) {
+				throw new IllegalArgumentException("Delay must be between 0 and 5000 milliseconds.");
+			}
+
+			int entranceServers;
+			int barServers;
+			int toiletServers;
+			try {
+				entranceServers = ui.getEntranceServers();
+				barServers = ui.getBarServers();
+				toiletServers = ui.getToiletServers();
+			} catch (NumberFormatException e) {
+				throw new IllegalArgumentException("Server counts must be valid integers.");
+			}
+			if (entranceServers <= 0) { 
+				throw new IllegalArgumentException("Entrance servers must be a positive integer.");
+			}
+			if (barServers <= 0) {
+				throw new IllegalArgumentException("Bar servers must be a positive integer.");
+			}
+			if (toiletServers <= 0) {
+				throw new IllegalArgumentException("Toilet servers must be a positive integer.");
+			}
+
+			engine = new MyEngine(this, config, duration, expectedVisitors, entranceServers, barServers, toiletServers); // NEW
+
+			engine.setSimulationTime(duration);
+			engine.setDelay(delay);
+			ui.getVisualisation().clearDisplay();
+			((Thread) engine).start();
+			return true;
+		} catch (IOException | IllegalArgumentException e) {
+			ui.showError(e.getMessage());
+			return false;
+		}
+	}
+	
+	@Override
+	public void decreaseSpeed() { // hidastetaan moottorisäiettä
+		adjustDelay(1.10);
+	}
+
+	@Override
+	public void increaseSpeed() { // nopeutetaan moottorisäiettä
+		adjustDelay(0.90);
+	}
+
+	private void adjustDelay(double factor) {
+		if (engine == null) {
+			return;
+		}
+		long adjustedDelay = Math.round(engine.getDelay() * factor);
+		engine.setDelay(Math.max(0, Math.min(MAX_DELAY_MILLIS, adjustedDelay)));
+	}
+
+	/* Simulation results passing to the UI
+	 * Because FX-UI updates come from engine thread, they need to be directed to the JavaFX thread
+	 */
+	@Override
+	public void showEndTime(double time) {
+		Platform.runLater(()->ui.setEndingTime(time));
+	}
+
+	@Override
+	public void visualiseCustomer() {
+		Platform.runLater(() -> ui.getVisualisation().newCustomer());
+	}
+}
