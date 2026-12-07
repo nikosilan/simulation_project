@@ -142,9 +142,9 @@ public class FestivalVisualisation extends Canvas implements IVisualisation {
         int y = zoneY(zone);
 
         if (visitor.zone() == Zone.STAGE) {
-            int row = Math.min(place / STAGE_PER_ROW, QUEUE_ROWS);
+            int row = Math.min(place / STAGE_PER_ROW, QUEUE_ROWS - 1);
             dot.targetX = x + 8 + (place % STAGE_PER_ROW) * STEP;
-            dot.targetY = y + 28 + row * STEP;
+            dot.targetY = y + 38 + row * STEP;
         } else if (visitor.waiting()) {
             // the first in line is next to the serving box
             int row = Math.min(place / QUEUE_PER_ROW, QUEUE_ROWS - 1);
@@ -215,6 +215,20 @@ public class FestivalVisualisation extends Canvas implements IVisualisation {
         return snapshot.capacity()[zone];
     }
 
+    private String showText() {
+        if (snapshot == null) {
+            return "no show";
+        }
+        int minutes = (int) Math.ceil(snapshot.showMinutes());
+        if (snapshot.showOn()) {
+            return snapshot.showName() + " is on, ends in " + minutes + " min";
+        }
+        if (snapshot.showName().isEmpty()) {
+            return "no more shows";
+        }
+        return "break, next: " + snapshot.showName() + " in " + minutes + " min";
+    }
+
     private void drawBox(Zone zone, String name) {
         int number = zone.ordinal();
         int x = zoneX(number);
@@ -227,11 +241,8 @@ public class FestivalVisualisation extends Canvas implements IVisualisation {
 
         gc.setFill(Color.BLACK);
         if (zone == Zone.STAGE) {
-            String show = "no show";
-            if (snapshot != null && snapshot.showOn()) {
-                show = "show on";
-            }
-            gc.fillText(name + ": " + servingCount[number] + "/" + capacity(number) + " watching (" + show + ")", x + 8, y + 16);
+            gc.fillText(name + ": " + servingCount[number] + "/" + capacity(number) + " watching", x + 8, y + 16);
+            gc.fillText(showText(), x + 8, y + 30);
         } else {
             gc.fillText(name + ": queue " + queueCount[number] + ", serving " + servingCount[number]
                     + "/" + capacity(number), x + 8, y + 16);

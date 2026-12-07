@@ -34,12 +34,14 @@ finished simulator. This is a placeholder document so everyone can navigate the 
    [VisitorState](src/main/java/simu/model/VisitorState.java), and
    [RouteOrigin](src/main/java/simu/model/RouteOrigin.java).
 
-4. Performances start and end on a repeating schedule. Visitors can attend only
-   during a performance and only while capacity is available. At show end,
+4. The stage has a list of shows (name, start time and duration). Visitors can
+   attend only during a show and only while capacity is available. At show end,
    attendees leave and choose their next destination. If the stage is inactive
-   or full, selected visitors are rerouted.
+   or full, selected visitors are rerouted. The stage counts the visitors of
+   every show.
    See
-   [Stage](src/main/java/simu/model/Stage.java) and
+   [Stage](src/main/java/simu/model/Stage.java),
+   [Show](src/main/java/simu/model/Show.java) and
    [EventType](src/main/java/simu/model/EventType.java).
 
 ## Simulation engine
@@ -94,15 +96,33 @@ printed to the console at the end.
 
 Edit [festival.properties](config/festival.properties) to change service-time
 distributions, routing weights, visitor activity limit, and stage capacity and
-schedule. For example, the current stage capacity is 100, with a 45-minute show
-starting at minute 15 and a 15-minute break. Set
+shows. Set
 `service.entrance.servers`, `service.bar.servers`, and
 `service.toilet.servers` for the default number of parallel servers at each
 station. These defaults appear in the JavaFX inputs and can be changed before
 starting a run; each station has one shared waiting queue. Server counts must
 be positive integers. Routing weights are relative values, not percentages.
-The stage is a separate capacity-limited model
-([ServicePoint](src/main/java/simu/model/ServicePoint.java)).
+
+## Stage shows
+
+The shows are in `festival.properties`. `stage.shows` is a list of show names
+and every show has a start time and a duration (minutes), for example
+`stage.show.mainact.start` and `stage.show.mainact.duration`. The shows cannot
+overlap and the next one has to start after the previous one has ended. If
+`stage.shows` is missing, the old settings `stage.firstShowStart`,
+`stage.showDuration` and `stage.breakDuration` are used and the same show is
+repeated until the simulation ends.
+
+`MyEngine` adds a start and an end event for every show when the run starts.
+At the end of the run the console shows a table of the shows that have started:
+visitors who tried to enter, entered, were turned away because the stage was
+full, the time the stage became full and how full it was. It also shows how many
+visitors came when no show was on. The stage box in the window shows how many
+are watching, the name of the show and the minutes until it ends (or until the
+next show starts).
+
+With the default settings only about 10 visitors go to a show, so the stage does
+not get full. Set `stage.capacity=5` to see visitors being turned away.
 
 [EngineTest](src/test/java/simu/framework/EngineTest.java) checks a deterministic
 arrival-to-exit scenario twice, checks reset behavior and that an arrival after

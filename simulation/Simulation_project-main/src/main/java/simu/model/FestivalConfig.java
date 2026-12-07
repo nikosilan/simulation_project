@@ -32,6 +32,15 @@ public final class FestivalConfig {
         return new FestivalConfig(properties);
     }
 
+    public static FestivalConfig fromProperties(Properties properties) {
+        return new FestivalConfig(properties);
+    }
+
+    public boolean has(String key) {
+        String value = properties.getProperty(key);
+        return value != null && !value.isBlank();
+    }
+
     /**
      * Reads a decimal setting, such as a service-time value, and requires it to be greater than zero.
      * @param key the setting's name in the file

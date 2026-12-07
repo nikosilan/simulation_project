@@ -23,9 +23,6 @@ public class MyEngine extends Engine {
 	private final BarInventory barInventory;
 	private int arrivedCount;
 	private int exitedCount;
-	private final double firstShowStart;
-	private double showDuration;
-	private double breakDuration;
 
 	private record StageRequest(Customer visitor, RouteOrigin origin) {}
 	private final List<StageRequest> stageRequests = new ArrayList<>();
@@ -33,10 +30,7 @@ public class MyEngine extends Engine {
 	public MyEngine(IControllerMtoV controller, FestivalConfig config, double duration, int expectedVisitors, int entranceServers, int barServers, int toiletServers){ // NEW
 		super(controller); // NEW
 		maxActivities = config.getPositiveInt("visitor.maxActivities");
-		stage = new Stage(config.getPositiveInt("stage.capacity"));
-		firstShowStart = config.getPositiveDouble("stage.firstShowStart");
-		showDuration = config.getPositiveDouble("stage.showDuration");
-		breakDuration = config.getPositiveDouble("stage.breakDuration");
+		stage = Stage.fromConfig(config, duration);
 
 		routingWeights = Map.of(
 			RouteOrigin.ENTRANCE, Map.of(
@@ -235,6 +229,10 @@ public class MyEngine extends Engine {
 		return barInventory;
 	}
 
+	public Stage getStage() {
+		return stage;
+	}
+
 	private void publishSnapshot() {
 		List<SimulationSnapshot.VisitorDot> dots = new ArrayList<>();
 		addDots(dots, servicePoints[0], SimulationSnapshot.Zone.ENTRANCE);
@@ -248,8 +246,19 @@ public class MyEngine extends Engine {
 				servicePoints[2].getServerCount(), stage.getCapacity()};
 		double now = Clock.getInstance().getTime();
 
+		String showName = "";
+		double showMinutes = 0;
+		Show current = stage.getCurrentShow();
+		if (current != null) {
+			showName = current.getName();
+			showMinutes = current.getEnd() - now;
+		} else if (stage.getNextShow(now) != null) {
+			showName = stage.getNextShow(now).getName();
+			showMinutes = stage.getNextShow(now).getStart() - now;
+		}
+
 		controller.updateView(new SimulationSnapshot(now, arrivedCount, exitedCount, dots, capacity,
-				stage.isPerformanceActive(), barInventory.getInfo(now), barInventory.summary()));
+				stage.isPerformanceActive(), showName, showMinutes, barInventory.getInfo(now), barInventory.summary()));
 	}
 
 	private void addDots(List<SimulationSnapshot.VisitorDot> dots, ServicePoint point, SimulationSnapshot.Zone zone) {
@@ -278,7 +287,10 @@ public class MyEngine extends Engine {
 			orderIfLow(product);
 		}
 
-		eventList.add(new Event(EventType.PERFORMANCE_START, firstShowStart));
+		for (Show show : stage.getShows()) {
+			eventList.add(new ShowEvent(EventType.PERFORMANCE_START, show.getStart(), show));
+			eventList.add(new ShowEvent(EventType.PERFORMANCE_END, show.getEnd(), show));
+		}
 		scheduleNextArrival();	 // First arrival in the system
 		publishSnapshot();
 	}
@@ -321,11 +333,13 @@ public class MyEngine extends Engine {
 			break;
 
 		case PERFORMANCE_START:
-			stage.startPerformance();
-			eventList.add(new Event(EventType.PERFORMANCE_END, Clock.getInstance().getTime() + showDuration));
+			Show starting = ((ShowEvent) event).getShow();
+			stage.startPerformance(starting);
+			Trace.out(Trace.Level.INFO, "Show " + starting.getName() + " started at " + Clock.getInstance().getTime());
 			break;
 
 		case PERFORMANCE_END:
+			Show ending = stage.getCurrentShow();
 			List<Customer> departingVisitors = stage.endPerformance();
 			for (Customer departingVisitor : departingVisitors) {
 				departingVisitor.recordCompletedActivity();
@@ -337,7 +351,7 @@ public class MyEngine extends Engine {
 					
 				routeVisitor(departingVisitor, RouteOrigin.STAGE);
 			}
-			eventList.add(new Event(EventType.PERFORMANCE_START, Clock.getInstance().getTime() + breakDuration));
+			Trace.out(Trace.Level.INFO, "Show " + ending.getName() + " ended at " + Clock.getInstance().getTime());
 			break;
 		}	
 	}
@@ -352,7 +366,7 @@ public class MyEngine extends Engine {
 		for (StageRequest request : requests) {
 			Customer visitor = request.visitor();
 
-			if (stage.admit(visitor)) {
+			if (stage.admit(visitor, Clock.getInstance().getTime())) {
 				Trace.out(Trace.Level.INFO, "Customer #" + 
 					visitor.getId() + 
 					" entered the stage at " + Clock.getInstance().getTime() +
@@ -398,5 +412,6 @@ public class MyEngine extends Engine {
 
 		publishSnapshot();
 		System.out.println(barInventory.report(Clock.getInstance().getTime()));
+		System.out.println(stage.report(Clock.getInstance().getTime()));
 	}
 }

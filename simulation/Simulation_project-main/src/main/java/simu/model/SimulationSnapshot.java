@@ -10,6 +10,8 @@ public record SimulationSnapshot(
         List<VisitorDot> visitors,
         int[] capacity,   // servers of the entrance, bar and toilet + stage capacity
         boolean showOn,
+        String showName,      // the show that is on, or the next one (empty = no more shows)
+        double showMinutes,   // minutes until the show ends / the next one starts
         List<ProductInfo> products,
         String barSummary) {
 
