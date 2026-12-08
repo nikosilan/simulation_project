@@ -21,7 +21,7 @@ public class MyEngine extends Engine {
 	private final Map<RouteOrigin, Map<VisitorState, Integer>> routingWeights;
 	private final Stage stage;
 	private final BarInventory barInventory;
-	private int arrivedCount;
+	private final Entrance entrance;
 	private int exitedCount;
 
 	private record StageRequest(Customer visitor, RouteOrigin origin) {}
@@ -60,6 +60,7 @@ public class MyEngine extends Engine {
 		);
 		validateRoutingWeights();
 		barInventory = BarInventory.fromConfig(config, uniformGenerator::sample);
+		entrance = Entrance.fromConfig(config);
 
 		long arrivalSeed = config.getLong("arrival.seed");
 
@@ -70,8 +71,31 @@ public class MyEngine extends Engine {
 		servicePoints = new ServicePoint[3];
 	
 		servicePoints[0]=new ServicePoint(new Normal(config.getPositiveDouble("service.entrance.mean"), config.getPositiveDouble("service.entrance.variance")), eventList, EventType.ENTRANCE_COMPLETE, entranceServers);
+		servicePoints[0].setStartAllowed(() -> entrance.hasRoom(insideFestival()));
 		servicePoints[1]=new ServicePoint(new Normal(config.getPositiveDouble("service.bar.mean"), config.getPositiveDouble("service.bar.variance")), eventList, EventType.BAR_COMPLETE, barServers);
 		servicePoints[2]=new ServicePoint(new Normal(config.getPositiveDouble("service.toilet.mean"), config.getPositiveDouble("service.toilet.variance")), eventList, EventType.TOILET_COMPLETE, toiletServers);
+	}
+
+	// The first arrival comes after the gate has opened
+	private void scheduleFirstArrival() {
+		if (arrivalProcess != null) {
+			arrivalProcess.generateNext(entrance.getOpens());
+		}
+	}
+
+	// Visitors inside the festival: being served at the entrance or admitted, and not yet gone
+	private int insideFestival() {
+		return servicePoints[0].getBusyServers() + entrance.getAdmitted() - exitedCount;
+	}
+
+	// A visitor comes to the gate: joins the queue or is turned away
+	private void arrive() {
+		if (entrance.arrive(Clock.getInstance().getTime(), servicePoints[0].getQueueLength())) {
+			servicePoints[0].addQueue(new Customer());
+			controller.visualiseCustomer();
+		} else {
+			Trace.out(Trace.Level.INFO, "A visitor was turned away at the gate at " + Clock.getInstance().getTime());
+		}
 	}
 
 	// Schedules the next visitor arrival if the arrival process is defined
@@ -229,6 +253,10 @@ public class MyEngine extends Engine {
 		return barInventory;
 	}
 
+	public Entrance getEntrance() {
+		return entrance;
+	}
+
 	public Stage getStage() {
 		return stage;
 	}
@@ -257,7 +285,8 @@ public class MyEngine extends Engine {
 			showMinutes = stage.getNextShow(now).getStart() - now;
 		}
 
-		controller.updateView(new SimulationSnapshot(now, arrivedCount, exitedCount, dots, capacity,
+		controller.updateView(new SimulationSnapshot(now, entrance.getArrived(), entrance.getTurnedAway(), exitedCount,
+				dots, capacity, entrance.isOpen(now), insideFestival(), entrance.getFestivalCapacity(),
 				stage.isPerformanceActive(), showName, showMinutes, barInventory.getInfo(now), barInventory.summary()));
 	}
 
@@ -272,6 +301,7 @@ public class MyEngine extends Engine {
 
 	@Override
 	protected void afterStep() {
+		entrance.updatePeaks(servicePoints[0].getQueueLength(), insideFestival());
 		publishSnapshot();
 	}
 
@@ -280,7 +310,7 @@ public class MyEngine extends Engine {
 		Customer.resetForNewRun();
 		stage.reset();
 		stageRequests.clear();
-		arrivedCount = 0;
+		entrance.reset();
 		exitedCount = 0;
 
 		for (BarProduct product : barInventory.getProducts()) {
@@ -291,7 +321,7 @@ public class MyEngine extends Engine {
 			eventList.add(new ShowEvent(EventType.PERFORMANCE_START, show.getStart(), show));
 			eventList.add(new ShowEvent(EventType.PERFORMANCE_END, show.getEnd(), show));
 		}
-		scheduleNextArrival();	 // First arrival in the system
+		scheduleFirstArrival();
 		publishSnapshot();
 	}
 
@@ -300,15 +330,13 @@ public class MyEngine extends Engine {
 
 		switch ((EventType)event.getType()){
 		case VISITOR_ARRIVAL:
-			Customer visitor = new Customer(); // Starts in DECISION
-			arrivedCount++;
-			servicePoints[0].addQueue(visitor); // Entrance
+			arrive();
 			scheduleNextArrival();
-			controller.visualiseCustomer(); // NEW
 			break;
 
 		case ENTRANCE_COMPLETE: // Entrance service completed
 			Customer admitted = finishService(servicePoints[0], event);
+			entrance.admit();
 			routeVisitor(admitted, RouteOrigin.ENTRANCE);
 			break;
 
@@ -411,6 +439,8 @@ public class MyEngine extends Engine {
 		}
 
 		publishSnapshot();
+		int atGate = servicePoints[0].getQueueLength() + servicePoints[0].getBusyServers();
+		System.out.println(entrance.report(Clock.getInstance().getTime(), atGate));
 		System.out.println(barInventory.report(Clock.getInstance().getTime()));
 		System.out.println(stage.report(Clock.getInstance().getTime()));
 	}

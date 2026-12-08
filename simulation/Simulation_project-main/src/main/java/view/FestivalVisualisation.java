@@ -16,7 +16,7 @@ public class FestivalVisualisation extends Canvas implements IVisualisation {
 
     private static final int BOX_W = 290;
     private static final int BOX_H = 180;
-    private static final int TOP = 30;
+    private static final int TOP = 44;
     private static final int DOT = 7;
     private static final int STEP = 10;
     private static final int SERVER_W = 60;
@@ -150,10 +150,10 @@ public class FestivalVisualisation extends Canvas implements IVisualisation {
             int row = Math.min(place / QUEUE_PER_ROW, QUEUE_ROWS - 1);
             int right = x + BOX_W - SERVER_W - 15;
             dot.targetX = right - (place % QUEUE_PER_ROW) * STEP;
-            dot.targetY = y + 28 + row * STEP;
+            dot.targetY = y + 38 + row * STEP;
         } else {
             dot.targetX = x + BOX_W - SERVER_W + 2 + (place % 5) * STEP;
-            dot.targetY = y + 28 + (place / 5) * STEP;
+            dot.targetY = y + 38 + (place / 5) * STEP;
         }
     }
 
@@ -192,20 +192,21 @@ public class FestivalVisualisation extends Canvas implements IVisualisation {
             gc.fillText("Press Start simulation", 10, 20);
             return;
         }
-        int inside = snapshot.arrived() - snapshot.exited();
+        int present = snapshot.arrived() - snapshot.turnedAway() - snapshot.exited();
         gc.fillText("Time: " + (int) snapshot.time() + " min   Arrived: " + snapshot.arrived()
-                + "   Inside: " + inside + "   Left: " + snapshot.exited(), 10, 20);
+                + "   Turned away: " + snapshot.turnedAway() + "   Present: " + present
+                + "   Left: " + snapshot.exited(), 10, 16);
 
         gc.setFill(Color.ORANGE);
-        gc.fillOval(380, 12, DOT, DOT);
+        gc.fillOval(10, 27, DOT, DOT);
         gc.setFill(Color.GREEN);
-        gc.fillOval(440, 12, DOT, DOT);
+        gc.fillOval(70, 27, DOT, DOT);
         gc.setFill(Color.BLUE);
-        gc.fillOval(510, 12, DOT, DOT);
+        gc.fillOval(140, 27, DOT, DOT);
         gc.setFill(Color.BLACK);
-        gc.fillText("queue", 390, 20);
-        gc.fillText("served", 450, 20);
-        gc.fillText("stage", 520, 20);
+        gc.fillText("queue", 20, 34);
+        gc.fillText("served", 80, 34);
+        gc.fillText("stage", 150, 34);
     }
 
     private int capacity(int zone) {
@@ -213,6 +214,18 @@ public class FestivalVisualisation extends Canvas implements IVisualisation {
             return 0;
         }
         return snapshot.capacity()[zone];
+    }
+
+    private String gateText() {
+        if (snapshot == null) {
+            return "gate closed";
+        }
+        String text = snapshot.gateOpen() ? "gate open" : "gate closed";
+        text += ", inside " + snapshot.inside();
+        if (snapshot.festivalCapacity() > 0) {
+            text += "/" + snapshot.festivalCapacity();
+        }
+        return text;
     }
 
     private String showText() {
@@ -246,8 +259,11 @@ public class FestivalVisualisation extends Canvas implements IVisualisation {
         } else {
             gc.fillText(name + ": queue " + queueCount[number] + ", serving " + servingCount[number]
                     + "/" + capacity(number), x + 8, y + 16);
+            if (zone == Zone.ENTRANCE) {
+                gc.fillText(gateText(), x + 8, y + 30);
+            }
             gc.setStroke(Color.GREEN);
-            gc.strokeRect(x + BOX_W - SERVER_W, y + 24, SERVER_W - 5, BOX_H - 30);
+            gc.strokeRect(x + BOX_W - SERVER_W, y + 34, SERVER_W - 5, BOX_H - 40);
         }
     }
 }

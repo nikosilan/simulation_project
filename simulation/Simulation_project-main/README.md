@@ -26,7 +26,8 @@ finished simulator. This is a placeholder document so everyone can navigate the 
    [MyEngine](src/main/java/simu/model/MyEngine.java) and
    [ArrivalProcess](src/main/java/simu/framework/ArrivalProcess.java).
 
-3. Each arriving visitor joins the entrance queue. After the entrance, visitors
+3. Each arriving visitor joins the entrance queue (if the gate is open and the
+   queue is not too long, see "Entrance" below). After the entrance, visitors
    choose the bar, toilet, stage, or exit using configurable routing weights.
    They can repeat activities up to the configured limit.
    See
@@ -102,6 +103,32 @@ shows. Set
 station. These defaults appear in the JavaFX inputs and can be changed before
 starting a run; each station has one shared waiting queue. Server counts must
 be positive integers. Routing weights are relative values, not percentages.
+
+## Entrance
+
+The gate settings are at the top of `festival.properties`. All of them are
+optional. Without them the gate is always open and there are no limits.
+
+- `entrance.opens`: the first visitor arrives after this time (minutes).
+- `entrance.closes`: after this time the new visitors are turned away. The
+  visitors who are already in the queue are still served.
+- `entrance.maxQueue`: a visitor who arrives when the gate queue is this long
+  goes away. 0 = no limit.
+- `festival.capacity`: at most this many visitors inside the festival. When it is
+  full the entrance does not start to serve anyone, so the others wait in the
+  gate queue until somebody leaves. 0 = no limit.
+
+The code is in `Entrance`. `MyEngine` asks it what happens to every arriving
+visitor, and the entrance service point (`ServicePoint.setStartAllowed`) only
+starts a service when there is room inside.
+
+At the end of the run the console shows how many visitors arrived, were turned
+away (gate closed or queue full) and were admitted, the longest gate queue and
+the most visitors inside at once. In the window the top line shows the turned
+away visitors and the entrance box shows if the gate is open and how many are
+inside (`inside 12/20`).
+
+The default capacity is 20, so the gate queue grows a bit. Set it to 0 for no limit.
 
 ## Stage shows
 

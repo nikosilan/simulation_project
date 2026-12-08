@@ -64,6 +64,28 @@ public final class FestivalConfig {
     }
 
     /**
+     * Reads a decimal setting that can be zero but not negative.
+     * @param key the setting's name in the file
+     * @return the setting as a decimal number
+     */
+    public double getNonNegativeDouble(String key) {
+        String text = requiredValue(key);
+        final double value;
+
+        try {
+            value = Double.parseDouble(text);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid number for " + key + ": " + text, e);
+        }
+
+        if (!Double.isFinite(value) || value < 0) {
+            throw new IllegalArgumentException(key + " cannot be negative");
+        }
+
+        return value;
+    }
+
+    /**
      * Reads a whole-number setting and requires it to be greater than zero.
      * @param key the setting's name in the file
      * @return the setting as a whole number

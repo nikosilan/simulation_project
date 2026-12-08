@@ -77,7 +77,7 @@ class MyEngineBarInventoryTest {
             for (SimulationSnapshot.VisitorDot visitor : snapshot.visitors()) {
                 assertTrue(ids.add(visitor.id()), "visitor " + visitor.id() + " appears twice");
             }
-            assertEquals(snapshot.arrived() - snapshot.exited(), snapshot.visitors().size());
+            assertEquals(snapshot.arrived() - snapshot.turnedAway() - snapshot.exited(), snapshot.visitors().size());
             assertTrue(snapshot.time() >= previousTime);
             previousTime = snapshot.time();
         }

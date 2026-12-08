@@ -177,7 +177,7 @@ public class SimulatorGUI extends Application implements ISimulatorUI {
 	        grid.add(speedUpButton, 0, 8);
 	        grid.add(slowButton, 1, 8);
 	        
-	        display = new FestivalVisualisation(600, 410);
+	        display = new FestivalVisualisation(600, 424);
 
 	        barPanel = new BarPanel(600, 270);
 

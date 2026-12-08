@@ -5,10 +5,14 @@ import java.util.List;
 // The state of the festival at one moment
 public record SimulationSnapshot(
         double time,
-        int arrived,
+        int arrived,          // everyone who came to the gate
+        int turnedAway,
         int exited,
         List<VisitorDot> visitors,
         int[] capacity,   // servers of the entrance, bar and toilet + stage capacity
+        boolean gateOpen,
+        int inside,             // visitors inside the festival (not in the gate queue)
+        int festivalCapacity,   // 0 = no limit
         boolean showOn,
         String showName,      // the show that is on, or the next one (empty = no more shows)
         double showMinutes,   // minutes until the show ends / the next one starts

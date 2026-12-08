@@ -13,6 +13,11 @@ public class ArrivalProcess {
 		this.type = type;
 	}
 
+	// The next arrival comes after the given time (used for the first arrival when the gate opens later)
+	public void generateNext(double from) {
+		eventList.add(new Event(type, from + generator.sample()));
+	}
+
 	public void generateNext() {
 		Event t = new Event(type, Clock.getInstance().getTime() + generator.sample());
 		eventList.add(t);
