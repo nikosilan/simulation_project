@@ -1,6 +1,5 @@
 package simu.model;
 
-// A product in the bar, for example beer
 public class BarProduct {
     private final String name;
     private final int startStock;

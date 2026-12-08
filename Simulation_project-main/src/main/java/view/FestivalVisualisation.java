@@ -1,7 +1,11 @@
 package view;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 import javafx.animation.AnimationTimer;
 import javafx.scene.canvas.Canvas;
@@ -33,6 +37,33 @@ public class FestivalVisualisation extends Canvas implements IVisualisation {
         boolean leaving;
     }
 
+    // intro: when the simulation starts the boxes are launched as fireworks and appear when they explode
+    private static class Spark {
+        double x, y, vx, vy;
+        double life = 1.0;
+        Color color;
+    }
+
+    private static final String[] BOX_NAMES = {"Entrance", "Bar", "Toilet", "Stage"};
+    private static final double ROCKET_SECONDS = 1.1;
+    private static final double LAUNCH_GAP = 0.35;       // seconds between the rockets
+    private static final double FADE_SECONDS = 0.4;      // how fast the box fades in after the explosion
+    private static final int SPARKS_PER_ROCKET = 45;
+    private static final double SPARK_SECONDS = 1.1;
+    private static final double GRAVITY = 90;
+    private static final Color[] FIREWORK_COLORS = {
+            Color.CRIMSON, Color.DARKORANGE, Color.GOLD, Color.DEEPPINK,
+            Color.DARKVIOLET, Color.DODGERBLUE, Color.LIMEGREEN, Color.DARKTURQUOISE
+    };
+
+    private final boolean[] boxShown = {true, true, true, true};
+    private final long[] launchAt = new long[4];
+    private final double[] launchX = new double[4];
+    private final long[] shownAt = new long[4];
+    private final List<Spark> sparks = new ArrayList<>();
+    private final Random random = new Random();
+    private long lastNow = 0;
+
     private GraphicsContext gc;
     private Map<Integer, Dot> dots = new HashMap<>();
     private SimulationSnapshot snapshot;
@@ -49,6 +80,9 @@ public class FestivalVisualisation extends Canvas implements IVisualisation {
         new AnimationTimer() {
             @Override
             public void handle(long now) {
+                double dt = lastNow == 0 ? 0 : (now - lastNow) / 1e9;
+                lastNow = now;
+                updateFireworks(now, dt);
                 moveDots();
                 if (redraw) {
                     draw();
@@ -61,7 +95,9 @@ public class FestivalVisualisation extends Canvas implements IVisualisation {
     @Override
     public void clearDisplay() {
         dots.clear();
+        sparks.clear();
         snapshot = null;
+        startIntro();
         queueCount = new int[4];
         servingCount = new int[4];
         redraw = true;
@@ -175,15 +211,146 @@ public class FestivalVisualisation extends Canvas implements IVisualisation {
         gc.fillRect(0, 0, getWidth(), getHeight());
 
         drawTexts();
-        drawBox(Zone.ENTRANCE, "Entrance");
-        drawBox(Zone.BAR, "Bar");
-        drawBox(Zone.TOILET, "Toilet");
-        drawBox(Zone.STAGE, "Stage");
 
-        for (Dot dot : dots.values()) {
-            gc.setFill(dot.color);
-            gc.fillOval(dot.x, dot.y, DOT, DOT);
+        long now = System.nanoTime();
+        Zone[] zones = Zone.values();
+        for (int i = 0; i < zones.length; i++) {
+            if (boxShown[i]) {
+                gc.setGlobalAlpha(boxAlpha(i, now));
+                drawBox(zones[i], BOX_NAMES[i]);
+                gc.setGlobalAlpha(1.0);
+            }
         }
+
+        // the visitors come after all the boxes are there
+        if (introDone()) {
+            for (Dot dot : dots.values()) {
+                gc.setFill(dot.color);
+                gc.fillOval(dot.x, dot.y, DOT, DOT);
+            }
+        }
+        drawFireworks(now);
+    }
+
+    private boolean introDone() {
+        for (boolean shown : boxShown) {
+            if (!shown) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private double boxAlpha(int zone, long now) {
+        double t = (now - shownAt[zone]) / 1e9 / FADE_SECONDS;
+        return Math.max(0, Math.min(1, t));
+    }
+
+    private double boxCenterX(int zone) {
+        return zoneX(zone) + BOX_W / 2.0;
+    }
+
+    private double boxCenterY(int zone) {
+        return zoneY(zone) + BOX_H / 2.0;
+    }
+
+    // hides the boxes and sets a rocket for each of them, in random order
+    private void startIntro() {
+        long now = System.nanoTime();
+        List<Integer> order = new ArrayList<>(List.of(0, 1, 2, 3));
+        Collections.shuffle(order, random);
+        for (int n = 0; n < order.size(); n++) {
+            int zone = order.get(n);
+            boxShown[zone] = false;
+            launchAt[zone] = now + (long) ((0.2 + n * LAUNCH_GAP) * 1e9);
+            launchX[zone] = Math.max(20, Math.min(getWidth() - 20, boxCenterX(zone) + (random.nextDouble() - 0.5) * 120));
+        }
+        redraw = true;
+    }
+
+    // moves the rockets, explodes them and moves the sparks
+    private void updateFireworks(long now, double dt) {
+        for (int i = 0; i < boxShown.length; i++) {
+            if (!boxShown[i]) {
+                if (now >= launchAt[i] && (now - launchAt[i]) / 1e9 >= ROCKET_SECONDS) {
+                    explode(i, now);
+                }
+                redraw = true;
+            } else if (boxAlpha(i, now) < 1.0) {
+                redraw = true;
+            }
+        }
+
+        if (!sparks.isEmpty()) {
+            for (Spark spark : sparks) {
+                spark.vy += GRAVITY * dt;
+                spark.x += spark.vx * dt;
+                spark.y += spark.vy * dt;
+                spark.life -= dt / SPARK_SECONDS;
+            }
+            sparks.removeIf(spark -> spark.life <= 0);
+            redraw = true;
+        }
+    }
+
+    private void explode(int zone, long now) {
+        boxShown[zone] = true;
+        shownAt[zone] = now;
+
+        double cx = boxCenterX(zone);
+        double cy = boxCenterY(zone);
+        Color color = FIREWORK_COLORS[random.nextInt(FIREWORK_COLORS.length)];
+        Color color2 = FIREWORK_COLORS[random.nextInt(FIREWORK_COLORS.length)];
+        for (int i = 0; i < SPARKS_PER_ROCKET; i++) {
+            double angle = 2 * Math.PI * i / SPARKS_PER_ROCKET + random.nextDouble() * 0.2;
+            double speed = 50 + random.nextDouble() * 110;
+            Spark spark = new Spark();
+            spark.x = cx;
+            spark.y = cy;
+            spark.vx = Math.cos(angle) * speed;
+            spark.vy = Math.sin(angle) * speed;
+            spark.color = i % 2 == 0 ? color : color2;
+            sparks.add(spark);
+        }
+        redraw = true;
+    }
+
+    private void drawFireworks(long now) {
+        double ground = getHeight();
+
+        for (int i = 0; i < boxShown.length; i++) {
+            if (boxShown[i] || now < launchAt[i]) {
+                continue;
+            }
+            double t = Math.min(1.0, (now - launchAt[i]) / 1e9 / ROCKET_SECONDS);
+            double tail = Math.max(0.0, t - 0.12);
+
+            double x = rocketX(i, t);
+            double y = rocketY(i, ground, t);
+
+            gc.setStroke(Color.DARKORANGE);
+            gc.setLineWidth(2);
+            gc.strokeLine(rocketX(i, tail), rocketY(i, ground, tail), x, y);
+            gc.setLineWidth(1);
+            gc.setFill(Color.GOLD);
+            gc.fillOval(x - 2.5, y - 2.5, 5, 5);
+        }
+
+        for (Spark spark : sparks) {
+            gc.setGlobalAlpha(Math.max(0, spark.life));
+            gc.setFill(spark.color);
+            gc.fillOval(spark.x - 2, spark.y - 2, 4, 4);
+        }
+        gc.setGlobalAlpha(1.0);
+    }
+
+    private double rocketX(int zone, double t) {
+        return launchX[zone] + (boxCenterX(zone) - launchX[zone]) * t;
+    }
+
+    private double rocketY(int zone, double ground, double t) {
+        double ease = 1 - (1 - t) * (1 - t);   // fast at first, slows down near the top
+        return ground + (boxCenterY(zone) - ground) * ease;
     }
 
     private void drawTexts() {

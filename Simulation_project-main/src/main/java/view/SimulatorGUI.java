@@ -22,16 +22,16 @@ public class SimulatorGUI extends Application implements ISimulatorUI {
 	private static final String DECIMAL_INPUT = "\\d*(\\.\\d*)?";
 	private static final String INTEGER_INPUT = "\\d*";
 
-	// Controller object (UI needs)
 	private IControllerVtoM controller;
 
-	// UI Components:
 	private TextField time;
 	private TextField delay;
 	private TextField expectedVisitors;
 	private TextField entranceServers;
 	private TextField barServers;
 	private TextField toiletServers;
+
+	private BarPanel barPanel;
 
 	private Label results;
 	private Label timeLabel;
@@ -43,6 +43,7 @@ public class SimulatorGUI extends Application implements ISimulatorUI {
 	private Label toiletServersLabel;
 	
 	private Button startButton;
+	private Button stopButton;
 	private Button slowButton;
 	private Button speedUpButton;
 
@@ -70,7 +71,6 @@ public class SimulatorGUI extends Application implements ISimulatorUI {
 			return;
 		}
 		
-		// UI creation
 		try {
 			primaryStage.setOnCloseRequest(t -> {
                 Platform.exit();
@@ -84,8 +84,17 @@ public class SimulatorGUI extends Application implements ISimulatorUI {
 			startButton.setOnAction(event -> {
                 if (controller.startSimulation()) {
                     startButton.setDisable(true);
+                    stopButton.setDisable(false);
                 }
             });
+
+			stopButton = new Button();
+			stopButton.setText("Stop simulation");
+			stopButton.setDisable(true);
+			stopButton.setOnAction(event -> {
+				stopButton.setDisable(true);
+				controller.stopSimulation();
+			});
 
 			slowButton = new Button();
 			slowButton.setText("Slow down");
@@ -172,14 +181,17 @@ public class SimulatorGUI extends Application implements ISimulatorUI {
 	        grid.add(results, 1, 6);
 
 	        grid.add(startButton,0, 7);
+	        grid.add(stopButton, 1, 7);
 	        grid.add(speedUpButton, 0, 8);
 	        grid.add(slowButton, 1, 8);
 	        
-	        display = new Visualisation2(400,200);
-			//display = new Visualisation2(400,200);
+	        display = new FestivalVisualisation(600, 424);
 
-	        // Fill the box:
-	        hBox.getChildren().addAll(grid, (Canvas) display);
+	        barPanel = new BarPanel(600, 270);
+
+	        VBox rightSide = new VBox(10, (Canvas) display, barPanel);
+
+	        hBox.getChildren().addAll(grid, rightSide);
 	        
 	        Scene scene = new Scene(hBox);
 	        primaryStage.setScene(scene);
@@ -215,6 +227,12 @@ public class SimulatorGUI extends Application implements ISimulatorUI {
 	}
 
 	@Override
+	public void showSnapshot(simu.model.SimulationSnapshot snapshot) {
+		display.showSnapshot(snapshot);
+		barPanel.showSnapshot(snapshot);
+	}
+
+	@Override
 	public IVisualisation getVisualisation() {
 		 return display;
 	}
@@ -226,6 +244,14 @@ public class SimulatorGUI extends Application implements ISimulatorUI {
 		alert.setHeaderText("Could not start simulation");
 		alert.setContentText(message);
 		alert.showAndWait();
+	}
+
+	@Override
+	public void showResults(simu.model.SimulationResults results) {
+		// the run is over, so a new one can be started
+		startButton.setDisable(false);
+		stopButton.setDisable(true);
+		ResultsWindow.show(results);
 	}
 
 	@Override 

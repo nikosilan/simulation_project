@@ -3,9 +3,6 @@ package simu.model;
 import simu.framework.Clock;
 import simu.framework.Trace;
 
-
-// TODO:
-// Customer to be implemented according to the requirements of the simulation model (data!)
 public class Customer {
 	private double arrivalTime;
 	private double removalTime;
@@ -15,10 +12,11 @@ public class Customer {
 	private static int completedCustomerCount = 0;
 	private VisitorState state = VisitorState.DECISION;
 	private int completedActivities = 0;
-	/** Time when the visitor joined the queue it is in now. */
+	// when the visitor joined the queue it is in now
 	private double queueJoinTime;
-	/** Time when the visitor's current service started. */
+	// when the current service started
 	private double serviceStartTime;
+	private BarProduct wantedProduct;
 
 	public Customer() {
 	    id = i++;
@@ -75,6 +73,13 @@ public class Customer {
 		this.serviceStartTime = serviceStartTime;
 	}
 	
+	public BarProduct getWantedProduct() {
+		return wantedProduct;
+	}
+	public void setWantedProduct(BarProduct wantedProduct) {
+		this.wantedProduct = wantedProduct;
+	}
+
 	public void reportResults() {
 		Trace.out(Trace.Level.INFO, "\nCustomer " + id + " ready! ");
 		Trace.out(Trace.Level.INFO, "Customer "   + id + " arrived: " + arrivalTime);

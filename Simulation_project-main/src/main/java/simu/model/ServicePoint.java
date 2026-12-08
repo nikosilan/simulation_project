@@ -4,14 +4,19 @@ import eduni.distributions.ContinuousGenerator;
 import simu.framework.Clock;
 import simu.framework.EventList;
 
+import java.util.ArrayList;
 import java.util.LinkedList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public class ServicePoint {
 	private LinkedList<Customer> queue = new LinkedList<Customer>();
+	private final List<Customer> inService = new ArrayList<>();
 	private ContinuousGenerator generator;
 	private EventList eventList;
 	private EventType eventTypeScheduled;
 	private int serverCount;
+	private BooleanSupplier startAllowed = () -> true;
 
 	private int busyServers;
 	private double totalResponseTime;
@@ -45,7 +50,7 @@ public class ServicePoint {
 		throw new IllegalStateException("Failed to generate a positive service time after 1000 attempts");
 	}
 
-	public void addQueue(Customer customer) {   // First customer at the queue is always on the service
+	public void addQueue(Customer customer) {
 		customer.setQueueJoinTime(Clock.getInstance().getTime());
 		queue.add(customer);
 		arrivalCount++;
@@ -65,6 +70,7 @@ public class ServicePoint {
 
 
 		customer.setServiceStartTime(startTime);
+		inService.add(customer);
 		eventList.add(new ServiceCompletion(eventTypeScheduled, startTime + serviceTime, customer));
 		busyServers++;
 	}
@@ -73,6 +79,7 @@ public class ServicePoint {
 			throw new IllegalStateException("No busy servers to complete service");
 		}
 
+		inService.remove(customer);
 		double now = Clock.getInstance().getTime();
 		double queueJoinTime = customer.getQueueJoinTime();
 		double serviceStartTime = customer.getServiceStartTime();
@@ -84,11 +91,30 @@ public class ServicePoint {
 		busyServers--;
 	}
 
+	// Service can only start when this says true (for example when the festival is full)
+	public void setStartAllowed(BooleanSupplier startAllowed) {
+		this.startAllowed = startAllowed;
+	}
+	public boolean isStartAllowed() {
+		return startAllowed.getAsBoolean();
+	}
+	public int getQueueLength() {
+		return queue.size();
+	}
+	public int getBusyServers() {
+		return busyServers;
+	}
 	public boolean hasAvailableServer() {
 		return busyServers < serverCount;
 	}
 	public boolean isOnQueue() {
 		return !queue.isEmpty();
+	}
+	public List<Customer> getQueuedCustomers() {
+		return new ArrayList<>(queue);
+	}
+	public List<Customer> getServingCustomers() {
+		return new ArrayList<>(inService);
 	}
 	public int getServerCount() {
 		return serverCount;

@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.DoubleSupplier;
 
-// Keeps track of the bar's products and their stock
 public class BarInventory {
     private final List<BarProduct> products;
     private final DoubleSupplier random;

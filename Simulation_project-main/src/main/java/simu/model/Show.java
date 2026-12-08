@@ -1,6 +1,5 @@
 package simu.model;
 
-// A performance on the stage
 public class Show {
     private final String name;
     private final double start;
